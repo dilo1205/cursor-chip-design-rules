@@ -1,0 +1,59 @@
+---
+description: Design for Test — scan architecture, scan insertion, ATPG, MBIST, JTAG
+globs: "**/dft/**,**/*scan*,**/*atpg*,**/*bist*"
+alwaysApply: false
+---
+
+# Design for Test (DFT)
+
+## Flow
+dft_architecture → scan_insertion → atpg → bist_insertion → jtag_setup → dft_signoff
+
+## Tools
+- Open-source: Yosys DFT plugins, OpenROAD DFT utilities
+- Proprietary: Synopsys TetraMAX, Cadence Modus Test, Siemens Tessent
+
+## DFT Architecture
+- Full-scan preferred for ASIC; chain count ≈ √(total FFs)
+- Chain length balance: ±5% across all chains
+- Compression (EDT/OPMISR) for > 1M FFs
+- MBIST: one controller per memory group
+- JTAG: IEEE 1149.1 TAP; boundary scan all IO pins
+- Test modes (scan/mbist/jtag) must be mutually exclusive
+
+## Scan Insertion
+- Replace all standard FFs with scan-equivalent cells
+- Exclude: memory-mapped registers, MBIST controllers, JTAG cells
+- EDT compression for > 100K FFs
+- Lockup latches between chains crossing clock domains
+- Scan DRC must pass before ATPG
+
+## ATPG Fault Coverage Targets
+| Fault Model | Target |
+|-------------|--------|
+| Stuck-at (SAF) | ≥ 99% |
+| Transition Delay | ≥ 95% |
+| Cell-Aware | ≥ 95% |
+| Bridging | ≥ 90% |
+
+- Good-machine simulation: 0 failures required
+
+## MBIST
+- One controller per memory group (same width/depth class)
+- March algorithm: MATS+, March-C per quality spec
+- Verify IR drop with all memories running BIST simultaneously
+
+## JTAG
+- TAP: TCK, TMS, TDI, TDO, TRST_N — dedicated pads
+- Mandatory instructions: BYPASS, IDCODE, SAMPLE/PRELOAD, EXTEST
+- IDCODE: 32-bit, unique per device
+- Security: JTAG lockout for production (OTP/fuse)
+
+## Sign-off
+Scan DRC 0 errors, SAF ≥ 99%, good-machine sim 0 failures,
+MBIST all memories, JTAG BSDL verified, LEC EQUIVALENT.
+
+## Loop-Back Rules
+- scan_insertion FAIL (DRC) → scan_insertion (max 3×)
+- atpg FAIL (coverage) → scan_insertion (max 2×)
+- signoff FAIL (BIST/JTAG) → bist_insertion/jtag_setup (max 2×)

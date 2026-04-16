@@ -1,0 +1,66 @@
+---
+description: FPGA emulation — ASIC-to-FPGA porting, synthesis, bring-up, SW validation
+globs: "**/fpga/**,**/*.xdc,**/*.qsf,**/*.xpr,**/*.bit"
+alwaysApply: false
+---
+
+# FPGA Emulation & Prototyping
+
+## Flow
+rtl_adaptation → partitioning → fpga_synthesis → bring_up → sw_validation → proto_signoff
+
+## Tools
+- Open-source: Yosys, nextpnr, OpenFPGALoader, Project IceStorm/X-Ray
+- Proprietary: Xilinx Vivado, Intel Quartus, Microchip Libero, Synopsys Synplify
+
+## ASIC → FPGA Substitutions
+| ASIC Element | FPGA Replacement |
+|---|---|
+| SRAM macros | BRAM/URAM (Xilinx) or M20K (Intel) |
+| Analog PLLs | MMCM (Xilinx) or ALTPLL (Intel) |
+| IO pad cells | FPGA IOB + IOBUF primitives |
+| DFT scan logic | Remove |
+| Power management | Remove |
+
+Memory: match port config, BRAM 1-cycle read latency, use XPM_MEMORY macros.
+Clocks: scale to FPGA frequency (50–100 MHz), maintain domain ratios, use BUFG.
+
+## Partitioning (Multi-FPGA)
+- Per-FPGA: LUT < 70%, BRAM < 80%, DSP < 80%
+- Minimise inter-FPGA signals
+- Never cut timing-critical paths at boundaries
+- Keep clock domains within single FPGA
+
+## FPGA Synthesis
+- Full flow: synth → opt → place → route → phys_opt → bitstream
+- WNS ≥ 0 at prototype frequency
+- Add debug: ILA (64 probes), VIO, JTAG-to-AXI
+
+Timing closure: reduce frequency first, then add pipeline registers,
+then Pblock constraints, then phys_opt AggressiveExplore.
+
+## Bring-up Sequence
+1. Power-on → measure rails
+2. Load bitstream via JTAG/SPI
+3. Verify clocks (oscilloscope/ILA)
+4. Toggle reset; verify status bits
+5. Register access via JTAG-to-AXI → read chip-ID
+6. Memory test (BRAM + DDR)
+7. UART console → CPU boot messages
+8. Bare-metal binary → prints PASS
+
+## HW vs SW Bug Triage
+- Reproducible deterministically → likely HW
+- Same failure in RTL sim → RTL bug
+- Different from sim → FPGA adaptation issue
+- Intermittent → CDC or timing margin
+
+## Sign-off
+All clocks verified, CPU boots, all driver tests pass,
+4-hour stress clean, HW bugs filed with ILA captures.
+
+## Loop-Back Rules
+- fpga_synthesis FAIL (WNS) → rtl_adaptation (max 3×)
+- fpga_synthesis FAIL (utilisation) → partitioning (max 2×)
+- bring_up FAIL → rtl_adaptation (max 2×)
+- HW bug found → rtl_adaptation (unlimited, RTL-gated)

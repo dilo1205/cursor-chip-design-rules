@@ -1,0 +1,59 @@
+---
+description: Formal verification — FPV property proofs, LEC equivalence checking
+globs: "**/fpv/**,**/*.sva,**/formal/**,**/*_prop*"
+alwaysApply: false
+---
+
+# Formal Verification (FPV + LEC)
+
+## Flow
+property_planning → environment_setup → fpv_run → cex_analysis → lec_run → formal_signoff
+
+## Tools
+- Open-source: SymbiYosys (`sby`), Yosys, Boolector, Z3, ABC, Tabby CAD Suite
+- Proprietary: Cadence JasperGold, Synopsys VC Formal, Siemens Questa Formal
+
+## Property Categories
+1. **Safety**: "bad thing never happens" — `assert !(error && valid)`
+2. **Liveness**: "good thing eventually happens" — always bound with `##[1:BOUND]`
+3. **Stability**: "output stable while condition holds" — `$stable(data)`
+4. **Reachability**: use `cover`, not `assert`
+
+## Property Planning Rules
+- Every spec feature → at least one property or cover point
+- All properties: descriptive name and failure message
+- Use `$past()`, `$rose()`, `$fell()` over manual delay logic
+- `disable iff`: use for reset gating
+
+## Environment Setup
+- Constrain all primary inputs to legal values
+- Model upstream block behaviour with assumptions
+- **Over-constraining → vacuous proof**; **Under-constraining → false CEX**
+- Vacuity check: disable each assume — property should NOT hold without it
+
+## FPV Results
+| Result | Action |
+|--------|--------|
+| PROVEN | Log and continue |
+| CEX | Analyse; fix RTL or assumption |
+| VACUOUS | Fix assumption or property |
+| INCONCLUSIVE | Increase bound / abstract |
+
+## CEX Analysis
+- Every CEX: determine real DUT bug vs assumption bug
+- Real bug → fix RTL → re-run; assumption bug → tighten → re-run vacuity
+- Never waive a CEX without root cause
+
+## LEC Flow
+1. Read golden (RTL) and revised (netlist)
+2. Map key points; verify all EQUIVALENT
+3. Same SDC for both; handle scan chains and black boxes consistently
+
+## Sign-off
+All P0 properties PROVEN, no unanalysed CEX, no vacuous proofs, LEC 100% EQUIVALENT.
+
+## Loop-Back Rules
+- CEX found (RTL bug) → fix RTL → fpv_run (unlimited)
+- Vacuous proof → environment_setup (max 3×)
+- Inconclusive → fpv_run with increased bound (max 3×)
+- LEC unmatched → netlist fix → lec_run (max 3×)

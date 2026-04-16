@@ -1,0 +1,54 @@
+---
+description: Logic synthesis — SDC constraints, compile strategy, netlist QC, LEC verification
+globs: "**/syn/**,**/synth/**,**/*.sdc,**/*synthesis*"
+alwaysApply: false
+---
+
+# Logic Synthesis
+
+## Flow
+constraint_setup → compile_explore → compile_final → netlist_qc → synthesis_signoff
+
+## Tools
+- Open-source: Yosys (sequential pass pipeline), Surelog, ABC
+- Proprietary: Synopsys Design Compiler, Cadence Genus, Synopsys Fusion Compiler
+
+## Constraint Setup (SDC)
+1. `create_clock`: all primary clocks with period, waveform, source, name
+2. `create_generated_clock`: all derived clocks with correct source
+3. `set_clock_uncertainty`: setup = skew + jitter (200–500 ps pre-CTS)
+4. `set_input_delay` / `set_output_delay`: all primary IOs constrained
+5. `set_false_path`: CDC crossings, test modes, async resets
+6. `set_multicycle_path`: both `-setup N` and `-hold 1` required
+7. `set_dont_touch`: IPs, memory macros, hand-crafted cells
+8. Operating conditions: explicitly set (never rely on defaults)
+
+Common mistakes: missing generated clock, MCP without hold correction,
+false path too broad, no operating conditions set.
+
+## Compile Strategy
+| Priority | Approach |
+|----------|---------|
+| Timing | compile_ultra, path_group weighting, retiming |
+| Area | High area_effort, resource sharing |
+| Power | Clock gating, power-aware compile |
+
+## Compile Final
+- Multi-scenario if available; clock gating synthesis enabled
+- WNS ≥ 0, TNS = 0 at worst-case corner for sign-off
+
+## Netlist QC
+- No black boxes, no combinational loops
+- Scan chains intact; power/ground correct
+- LEC: RTL vs netlist — all points EQUIVALENT
+
+## Yosys Sequential Flow
+After `yosys -c synth.ys`, read the log for:
+- Warning/Error lines per pass
+- Final statistics: cells, wires, logic depth
+- Unmapped cells (`$`-prefixed in output netlist)
+
+## Loop-Back Rules
+- compile_final FAIL (WNS < 0) → compile_final (max 3×)
+- compile_final FAIL (area) → compile_explore (max 2×)
+- netlist_qc FAIL (LEC/unmapped) → compile_final (max 2×)

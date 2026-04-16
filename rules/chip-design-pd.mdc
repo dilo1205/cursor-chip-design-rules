@@ -1,0 +1,64 @@
+---
+description: Physical design — floorplan, placement, CTS, routing, timing/power/area opt, sign-off
+globs: "**/pd/**,**/floorplan/**,**/pr/**,**/apr/**"
+alwaysApply: false
+---
+
+# Physical Design
+
+## Flow
+floorplan → placement → cts → routing → timing_optimization → power_optimization → area_optimization → signoff
+
+## Tools
+- Open-source: OpenROAD/ORFS, LibreLane/OpenLane2, KLayout
+- Proprietary: Cadence Innovus, Synopsys IC Compiler 2, Siemens Aprisa
+
+## Floorplan
+- Core utilisation: 70–80%; macros at edges with halos (5–10 μm)
+- Power grid: VDD/VSS straps per technology spec
+- Voltage island boundaries align to row boundaries
+
+## Placement
+- Sequence: global → legalise → detailed → pre-CTS opt
+- Pre-CTS WNS > −0.3 ns; density hotspots < 90%
+- Scan chains: re-order after placement for min wirelength
+
+## CTS
+- Target skew < 100 ps; max transition per DRC rule
+- Clock gating integrated into CTS
+- Multi-clock: each domain independent; check CDC after CTS
+
+## Routing
+- Sequence: global → track assign → detailed → search-and-repair
+- Follow foundry DRC deck; shield critical nets
+- Antenna rules: diodes or jump-via strategy
+- DRC = 0, LVS = 0 at sign-off
+
+## Timing Optimization
+- Multi-corner: SS (setup), FF (hold), TT (typical)
+- Setup: upsize, insert repeaters, retime; Hold: HVT delay buffers
+- POCV/AOCV per foundry agreement
+- ECO cells > 2% → flag upstream issue
+
+## Power Optimization
+- Dynamic: clock gating, operand isolation, multi-Vt
+- Leakage: swap to HVT on non-critical paths
+- IR drop: < 5% VDD across all domains; validate UPF
+
+## Sign-off Criteria
+| Check | Criterion |
+|-------|-----------|
+| Setup/Hold WNS | ≥ 0 all corners |
+| DRC/LVS | = 0 |
+| IR drop | < 5% VDD |
+| Core utilisation | ≤ 85% |
+
+## ORFS/LibreLane Log Review
+After `make DESIGN_CONFIG=... finish`, read per-stage logs:
+`logs/<platform>/<design>/` (1_1_yosys, 2_1_floorplan, 3_1_place, 4_1_cts, 5_1_route, 6_1_finishing)
+
+## Loop-Back Rules
+- placement FAIL (WNS < −0.5 ns) → floorplan (max 2×)
+- routing FAIL (DRC > 0) → routing (max 3×)
+- signoff FAIL (timing) → timing_optimization (max 2×)
+- signoff FAIL (DRC/LVS) → routing (max 2×)

@@ -1,0 +1,49 @@
+---
+description: Infrastructure — EDA tool detection, wrapper deployment, MCP configuration
+globs: "**/infrastructure/**"
+alwaysApply: false
+---
+
+# Infrastructure Setup
+
+## Flow
+tool_discovery → tool_installation → wrapper_deployment → mcp_configuration → environment_validation
+
+## Tool Discovery
+Run `which` and `--version` for all open-source tools:
+Verilator, Slang, Surelog, sv2v, Icarus Verilog, Yosys, ABC, OpenROAD,
+LibreLane, KLayout, OpenSTA, SymbiYosys, gem5, Bambu HLS, nextpnr,
+openFPGALoader, cocotb (use `cocotb-config --version`), LLVM, GCC, OpenOCD.
+
+For proprietary tools: detect only (VCS, Xcelium, Design Compiler, Innovus,
+QuestaSim, PrimeTime, Formality) — never attempt install.
+
+Record as FOUND, MISSING, or PROPRIETARY_ONLY in `tool-status.json`.
+
+## Tool Installation
+Generate `install-missing-tools.sh` — never auto-run.
+If python3 is missing: FAIL immediately (required for all wrappers).
+
+## Wrapper JSON Output Schema
+```json
+{
+  "tool": "<tool-name>",
+  "exit_code": 0,
+  "status": "PASS|FAIL|WARN",
+  "summary": {},
+  "errors": [],
+  "warnings": [],
+  "raw_log": "/tmp/<tool>-XXXXXX.log"
+}
+```
+
+## MCP Architecture
+- **Tier 1 Batch**: yosys, openroad, opensta, klayout, verilator, bambu, gem5, symbiflow
+- **Tier 2 Session**: openroad-session, opensta-session (stateful, query-based)
+- **Full-flow** (no MCP): LibreLane, ORFS, gem5 full-system — launch via Bash, read output files
+
+Execution hierarchy: Session MCP → Batch MCP → Wrapper script → Direct execution.
+
+## Environment Validation
+Target: ≥ 10 open-source tools found, all 8 wrappers deployed,
+10 MCP config snippets written. Critical tools: Yosys, Verilator, OpenROAD, OpenSTA.

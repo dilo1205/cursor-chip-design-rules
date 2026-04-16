@@ -1,0 +1,67 @@
+---
+description: RTL design — SystemVerilog coding standards, lint, CDC/RDC, synthesis readiness
+globs: "**/*.sv,**/*.v,**/*.svh,**/rtl/**"
+alwaysApply: false
+---
+
+# RTL Design (SystemVerilog)
+
+## Flow
+module_planning → rtl_coding → lint_check → cdc_rdc_analysis → synth_check → rtl_signoff
+
+## Tools
+- Open-source: Verilator (`verilator --lint-only`), Slang, Surelog, sv2v, Icarus Verilog
+- Proprietary: Synopsys SpyGlass, Cadence JasperGold CDC, Siemens Questa CDC
+
+## Module Planning
+1. Top-down decomposition; single responsibility per module
+2. Define all port lists before coding (direction, width, type)
+3. Identify clock domains; mark CDC crossings explicitly
+4. Parameterise widths and depths
+5. No logic in top-level integration modules — wiring only
+6. Separate datapath and control
+
+## RTL Coding Standards
+### General
+- Always use `logic` type (not wire/reg)
+- `default_nettype none` at top of every file
+- No latches: complete case and assignment coverage in always_comb
+- No blocking (=) in always_ff; no non-blocking (<=) in always_comb
+- One always block per register group
+- Reset all registers explicitly; synchronous reset preferred for ASIC
+
+### Naming Conventions
+- Clocks: `clk_[domain]`; Resets: `rst_n_[domain]` (active-low)
+- Active-low: `_n` suffix; Registered: `_q`; Next-state: `_d`
+- Parameters: `UPPER_SNAKE_CASE`; Modules/Signals: `lower_snake_case`
+
+### Synthesis Safety
+- No delays (#) in RTL; no initial blocks in ASIC RTL
+- Use `unique case` with explicit don't-cares
+- Flag fanout > 32 for buffering review
+- No combinational loops
+- Pipeline registers: clearly marked with `_q` per stage
+
+### CDC Rules
+- Two-FF synchroniser for single-bit CDC crossing
+- Async FIFO for multi-bit CDC data paths
+- Gray-coded pointers for async FIFO
+- Never sample async data directly in synchronous logic
+
+## Lint Check
+- ERROR (must fix): latches, incomplete sensitivity, undriven outputs, multiply-driven, X-propagation
+- WARNING (review): unused ports, truncated assignments, bit-width mismatches
+- All waivers: signal name, rule ID, justification, approver in `lint_waivers.csv`
+
+## Synth Check
+- Target frequency at typical corner; WNS > −0.5 ns acceptable
+- Area < 120% of microarch estimate; no unmapped cells
+
+## Sign-off
+Lint 0 errors, CDC 0 unwaived violations, all modules implemented, SVA assertions in place.
+
+## Loop-Back Rules
+- lint FAIL (errors > 0) → rtl_coding (max 5×)
+- cdc FAIL → rtl_coding (max 3×)
+- synth FAIL (WNS) → rtl_coding (max 2×)
+- synth FAIL (area > 120%) → module_planning (max 1×)

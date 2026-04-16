@@ -1,0 +1,65 @@
+---
+description: Compiler toolchain — LLVM/GCC backend, assembler, linker, runtime for custom ISA
+globs: "**/compiler/**,**/*.ll,**/*.td,**/llvm/**"
+alwaysApply: false
+---
+
+# Compiler Toolchain Development
+
+## Flow
+isa_analysis → backend_dev → assembler_dev → linker_config → runtime_libs → toolchain_validation → toolchain_signoff
+
+## Tools
+- Open-source: LLVM/Clang, GCC/GNU Binutils, QEMU
+- Proprietary: Green Hills MULTI, IAR, Arm Compiler 6
+
+## ISA Analysis
+Map ISA features to toolchain components:
+- Instruction encoding → assembler/disassembler
+- Register file → register allocator, ABI
+- Calling convention → ABI, function call lowering
+- Custom instructions → intrinsics, builtins
+
+ABI requirements (define before backend):
+argument passing, return registers, callee/caller-saved, stack alignment,
+data type sizes, struct layout, TLS model.
+
+## LLVM Backend Implementation Order
+1. `RegisterInfo.td` → register classes, aliases, reserved
+2. `InstrInfo.td` → all instructions with encoding
+3. `CallingConv.td` → argument/return register rules
+4. `SchedModel.td` → latency/throughput per instruction
+5. `TargetMachine.cpp` → entry point, subtarget
+6. `ISelDAGToDAG.cpp` → DAG → machine instruction lowering
+7. `FrameLowering.cpp` → stack frame, prologue/epilogue
+8. `AsmPrinter.cpp` → assembly emission
+
+## Assembler
+- Encode-decode round-trip test for every instruction
+- Define all ELF relocation types `R_<ARCH>_*`
+- DWARF debug info emitted for GDB support
+
+## Linker
+```ld
+MEMORY {
+  FLASH (rx)  : ORIGIN = 0x00000000, LENGTH = 512K
+  RAM   (rwx) : ORIGIN = 0x20000000, LENGTH = 128K
+}
+```
+Startup code (crt0.S): copy .data LMA→VMA, zero .bss, call main().
+
+## Validation Tiers
+| Tier | Pass Criteria |
+|------|--------------|
+| Smoke (hello world) | 100% |
+| Unit (per-instruction) | 100% |
+| Compiler (C features) | ≥ 99% |
+| Runtime (C library) | ≥ 99% |
+| Application workloads | Correct output |
+
+Miscompilation = P0 blocker — root cause before retry.
+
+## Loop-Back Rules
+- backend_dev FAIL → backend_dev (max 5×)
+- assembler FAIL → assembler_dev (max 3×)
+- validation FAIL (< 95%) → backend_dev (max 3×)

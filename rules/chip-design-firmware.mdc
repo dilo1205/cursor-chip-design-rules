@@ -1,0 +1,63 @@
+---
+description: Embedded firmware — BSP, HAL drivers, RTOS integration, system validation
+globs: "**/firmware/**,**/bsp/**,**/hal/**,**/rtos/**"
+alwaysApply: false
+---
+
+# Embedded Firmware & Device Drivers
+
+## Flow
+bsp_development → peripheral_drivers → rtos_integration → driver_validation → system_integration → firmware_signoff
+
+## Tools
+- Open-source: GCC cross-compiler, OpenOCD, GDB, QEMU
+- Proprietary: J-Link, Lauterbach TRACE32, Arm Development Studio
+
+## BSP Development
+Startup sequence: set stack pointer → copy .data LMA→VMA → zero .bss → SystemInit() → main()
+
+SystemInit order: power stable → PLLs → clock mux → peripherals
+
+Rules:
+- `memory_map.h`: ALL peripheral base addresses — no magic numbers
+- All HW register accesses: `volatile` pointer dereference
+- Atomic read-modify-write: disable IRQ or use atomic ops
+- Memory barriers (DMB/DSB) around HW access sequences
+- BSP must be RTOS-agnostic
+
+## Driver Architecture (HAL Pattern)
+```c
+status_t PERIPH_Init(PERIPH_Type *base, const periph_config_t *config);
+status_t PERIPH_WriteBlocking(PERIPH_Type *base, const uint8_t *data, size_t len);
+status_t PERIPH_TransferNonBlocking(PERIPH_Type *base, periph_handle_t *h, periph_xfer_t *x);
+void     PERIPH_HandleIRQ(PERIPH_Type *base, periph_handle_t *handle);
+```
+
+Rules:
+- All register accesses via memory_map.h; all loops have timeout
+- All functions return `status_t`; DMA variants for high-bandwidth
+- Thread safety documented per driver
+
+## RTOS Integration (FreeRTOS)
+- Port layer: `portmacro.h` for target architecture
+- Replace busy-wait with semaphore pend (ISR gives on completion)
+- `configCHECK_FOR_STACK_OVERFLOW = 2` during development
+- Never call non-`FromISR` API from within ISR
+
+## Validation Tiers
+| Level | Environment |
+|-------|-------------|
+| Unit | Peripheral loopback, bare-metal |
+| Integration | Multi-peripheral DMA, RTOS |
+| System | Full application scenario |
+| Stress | 24-hour high-throughput |
+
+## Sign-off
+All driver tests 100% PASS, RTOS no overflow/deadlock,
+24-hour stress clean, power modes verified, all P0/P1 bugs closed.
+
+## Loop-Back Rules
+- peripheral_drivers FAIL → peripheral_drivers (max 3×)
+- rtos FAIL → rtos_integration (max 3×)
+- driver_validation FAIL → peripheral_drivers (max 3×)
+- system FAIL → peripheral_drivers (max 2×)

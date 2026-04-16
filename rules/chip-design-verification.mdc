@@ -1,0 +1,67 @@
+---
+description: Functional verification — UVM testbench, coverage closure, regression sign-off
+globs: "**/tb/**,**/uvm/**,**/sim/**,**/*_tb.sv,**/*_tb.v"
+alwaysApply: false
+---
+
+# Functional Verification (UVM)
+
+## Flow
+tb_architecture → test_planning → uvm_tb_build → directed_tests → constrained_random → coverage_analysis → formal_assist → regression_signoff
+
+## Tools
+- Open-source: Verilator, Icarus Verilog, cocotb, PyUVM, UVVM
+- Proprietary: Synopsys VCS, Cadence Xcelium, Siemens Questa
+
+## TB Architecture (UVM 1.2 / IEEE 1800.2)
+- One UVM agent per DUT interface (driver, monitor, sequencer)
+- Active agents drive stimulus; passive agents monitor only
+- Scoreboard checks DUT vs reference model
+- Coverage collector separate from scoreboard
+- Virtual sequencer coordinates multi-agent scenarios
+- All TB parameters via uvm_config_db
+
+## Test Planning
+- Every functional requirement → at least one directed test
+- Every interface → protocol compliance test
+- Error/exception cases: explicit directed tests
+- Corner cases: boundary values, max/min, overflow/underflow
+- Define covergroups before writing tests
+
+## UVM TB Build
+- Base sequence: minimum valid transaction (randomised fields, no hardcoded values)
+- Drivers: cycle-accurate to protocol spec, handle back-pressure
+- Scoreboard: predict expected before DUT output arrives
+- SVA assertions: protocol in interface bind, functional in checker module
+
+## Directed Tests
+- One test per V-plan entry; deterministic
+- P0 tests must all pass before constrained-random begins
+- DUT bug found → suspend flow, flag RTL fix required
+
+## Constrained Random
+- At least 10 distinct seeds before evaluating coverage
+- Bias toward uncovered bins
+- Any UVM FATAL → stop immediately
+
+## Coverage Targets
+| Type | Target |
+|------|--------|
+| Functional (V-plan) | 100% |
+| Code Line | ≥ 95% |
+| Code Branch | ≥ 90% |
+| FSM State/Transition | 100% / ≥ 95% |
+
+## Regression Tiers
+| Tier | Duration | Contents |
+|------|----------|----------|
+| Smoke | < 30 min | P0 directed tests |
+| Nightly | < 8 hr | All directed + 100 seeds |
+| Weekly | < 48 hr | Full suite, 1000 seeds |
+| Sign-off | Unlimited | 10,000 seeds |
+
+## Loop-Back Rules
+- uvm_tb_build FAIL → uvm_tb_build (max 3×)
+- DUT bug found → SUSPEND; flag RTL fix
+- coverage < 100% → constrained_random (max 5×)
+- regression FAIL → constrained_random (max 3×)

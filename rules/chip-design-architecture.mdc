@@ -1,0 +1,59 @@
+---
+description: Architecture evaluation — microarch exploration, PPA estimation, risk assessment, sign-off
+globs: "**/arch*/**,**/*_arch*,**/*ppa*,**/*microarch*"
+alwaysApply: false
+---
+
+# Architecture Evaluation
+
+## Flow
+spec_analysis → arch_exploration → perf_modelling → power_area_estimation → risk_assessment → arch_signoff
+
+## Tools
+- Open-source: gem5, McPAT, CACTI, Python estimation scripts
+- Proprietary: Synopsys Platform Architect, ARM Performance Models, Cadence VSP
+
+## Stage: spec_analysis
+1. Classify requirements: functional, performance, power, area, interface, safety/security
+2. Map use cases to hardware blocks (datapath, control, memory, IO)
+3. Extract interface requirements with protocols (AXI, PCIe, USB, Ethernet)
+4. Assign priority: Must-Have / Should-Have / Nice-to-Have
+5. Flag under-specified areas as open questions
+- Output: structured requirements doc, interface list, open questions
+
+## Stage: arch_exploration
+1. Generate minimum 3 candidates: conservative, balanced, aggressive
+2. Evaluate pipeline depth, parallelism, cache hierarchy, interconnect topology
+3. Consider IP reuse before designing custom
+4. Produce trade-off matrix comparing all candidates
+
+| Candidate | Freq | Area | Power | Risk |
+|-----------|------|------|-------|------|
+| Option A  | 1GHz | 3mm² | 300mW | Low  |
+
+## Stage: perf_modelling
+1. Analytical models (Amdahl, Roofline) for initial estimates
+2. TLM/SystemC or Python for complex pipelines
+3. Sweep: frequency, parallelism, cache size
+4. Include best/typical/worst-case scenarios
+- Targets: throughput ≥ 10% margin, latency meets worst-case
+
+## Stage: power_area_estimation
+- Area: technology library scaling, 15–20% margin
+- Dynamic power: P = α × C × V² × f
+- Leakage: library characterisation at target Vt mix
+- Flag if estimate exceeds 80% of budget
+
+## Stage: risk_assessment
+- Score: Probability (1–5) × Impact (1–5)
+- Risk ≥ 15 = HIGH — must have mitigation before sign-off
+- Categories: schedule, technical, IP, tool, verification, power, yield
+
+## Stage: arch_signoff
+Checklist: all Must-Have requirements addressed, PPA within budget (<80%),
+all HIGH risks mitigated, interfaces complete, CDC/reset/DFT strategies agreed.
+
+## Loop-Back Rules
+- perf_modelling FAIL → arch_exploration (max 3×)
+- power_area FAIL → arch_exploration (max 2×)
+- signoff FAIL (PPA gap) → arch_exploration (max 2×)

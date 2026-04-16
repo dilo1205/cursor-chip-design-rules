@@ -1,0 +1,41 @@
+---
+description: Digital chip design pipeline overview — 14 domains from architecture through firmware
+alwaysApply: true
+---
+
+# Digital Chip Design Pipeline
+
+This project uses chip design domain knowledge from digital-chip-design-agents.
+When working on chip design tasks, load the relevant domain rule automatically.
+
+## Available Domains
+
+| Domain | When to Use |
+|--------|-------------|
+| Architecture | Microarch exploration, PPA estimation, risk assessment |
+| RTL Design | SystemVerilog coding, lint, CDC, synthesis readiness |
+| Verification | UVM testbench, coverage closure, regression |
+| Formal | FPV property proofs, LEC equivalence checking |
+| Synthesis | SDC constraints, compile, netlist QC |
+| DFT | Scan insertion, ATPG, MBIST, JTAG |
+| STA | Multi-corner timing, ECO guidance, sign-off |
+| HLS | C/C++ to RTL, directive optimization, co-simulation |
+| Physical Design | Floorplan through GDS-II sign-off |
+| SoC Integration | IP qualification, bus fabric, chip-level sim |
+| Compiler | LLVM/GCC backend for custom ISA |
+| Firmware | BSP, HAL drivers, RTOS integration |
+| FPGA | ASIC-to-FPGA porting, bring-up, SW validation |
+| Infrastructure | EDA tool detection, wrapper deployment |
+
+## Flow Sequence
+
+```
+Specification → Architecture → RTL Design / HLS
+  → Verification + Formal → Synthesis → DFT + STA + Physical Design
+  → SoC Integration → Compiler → Firmware → FPGA Emulation
+```
+
+## Source Reference
+
+Full domain knowledge files are in `digital-chip-design-agents/plugins/`.
+Each plugin contains `skills/*/SKILL.md` (domain rules) and `agents/*-orchestrator.md` (flow orchestration).

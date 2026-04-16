@@ -1,0 +1,63 @@
+---
+description: Static timing analysis — multi-corner analysis, ECO guidance, timing sign-off
+globs: "**/sta/**,**/*timing*,**/*.sdc,**/*signoff*"
+alwaysApply: false
+---
+
+# Static Timing Analysis (STA)
+
+## Flow
+constraint_validation → multi_corner_analysis → path_analysis → exception_review → eco_guidance → sta_signoff
+
+## Tools
+- Open-source: OpenSTA (`sta`), OpenROAD STA subsystem
+- Proprietary: Synopsys PrimeTime, Cadence Tempus
+
+## Constraint Validation
+- All clocks defined with correct period/waveform
+- Generated clocks: correct source and division
+- No unconstrained paths (`report_timing -unconstrained`)
+- MCPs: both `-setup N` and `-hold 1` specified
+- Propagated vs ideal clocks: correct mode (ideal pre-CTS, propagated post-CTS)
+
+## Multi-Corner Analysis
+| Mode | Setup Corner | Hold Corner |
+|------|-------------|-------------|
+| Functional | SS/0.9V/125°C | FF/1.1V/−40°C |
+| Test | SS/0.9V/125°C | FF/1.1V/25°C |
+
+Sign-off targets: Setup WNS ≥ 0, TNS = 0; Hold WNS ≥ 0, TNS = 0 — all corners.
+
+## Exception Review
+- Verify every false_path, multicycle_path, max_delay
+- Overly broad exceptions (>1% of paths) → architect approval
+- Exceptions masking violations → revoke immediately
+- Every exception needs documented justification
+
+## ECO Decision Tree
+```
+Setup violation:
+  Logic depth > target    → Retime / add pipeline stage
+  Long wire (> 500μm)     → Buffer insertion / reroute
+  Weak driver             → Upsize driver cell
+  High-Vt critical path   → Swap to SVT or LVT
+
+Hold violation:
+  Skew-induced (post-CTS) → Useful skew / delay buffer
+  Short path              → Insert HVT delay buffer
+```
+
+ECO rules: minimum footprint, prefer resize over add cell,
+re-run STA after every ECO, LEC after every ECO.
+
+## OpenSTA Batch Mode
+```
+opensta -no_splash -exit timing_check.tcl > sta.log 2>&1
+```
+Parse `sta.log` for WNS, TNS, clock skew, unconstrained endpoints.
+
+## Loop-Back Rules
+- Violations found → exception_review (unlimited)
+- Invalid exceptions → path_analysis (max 3×)
+- ECO applied → multi_corner_analysis (max 10× total)
+- ECO cells > 2% → escalate to PD team

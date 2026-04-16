@@ -1,0 +1,60 @@
+---
+description: SoC IP integration — IP qualification, bus fabric, top-level integration, chip-level sim
+globs: "**/soc/**,**/ip/**,**/*integration*,**/*fabric*"
+alwaysApply: false
+---
+
+# SoC IP Integration
+
+## Flow
+ip_procurement → ip_configuration → bus_fabric_setup → top_integration → chip_level_sim → integration_signoff
+
+## Tools
+- Open-source: Verilator, cocotb, FuseSoC, Edalize
+- Proprietary: Synopsys VCS, Cadence Xcelium, Siemens Questa
+
+## IP Procurement Checklist
+- [ ] Deliverable format: RTL, GDSII, or encrypted netlist
+- [ ] Technology node certified for target process
+- [ ] Timing libraries: SS/TT/FF corners
+- [ ] LEF/DEF for PD flow
+- [ ] Simulation models; UPF; DFT scan-enabled
+- [ ] Silicon proven status; Support SLA
+
+## Bus Fabric Selection
+| Fabric | Use Case | Bandwidth |
+|--------|----------|-----------|
+| AXI4 Crossbar | High-bandwidth data | High |
+| AXI4-Lite | Control registers | Low |
+| APB3 | Peripheral access | Low |
+| NoC | Many-core | Very High |
+
+## Bus Fabric Rules
+- Non-overlapping address regions for all slaves
+- Width adapters for mismatches; async bridges for CDC
+- QoS for latency-sensitive masters
+- DECERR for out-of-range addresses
+
+## Top Integration
+- Top module: wiring only — no logic
+- All IPs instantiated once; all ports connected
+- Clock/reset generation at top level with synchronisers
+- Scan chain SI/SO and JTAG TDI/TDO routed
+
+Common bugs: wrong clock domain, reset polarity inversion,
+unconnected valid/enable, wrong AXI address offset.
+
+## Chip-Level Simulation Tests
+1. Boot: CPU from reset vector
+2. Peripheral: read/write all registers
+3. DMA: memory-to-memory transfers
+4. Interrupt: peripheral → CPU → ISR
+5. Multi-master: concurrent bus access
+6. Power modes: enter/exit sleep
+7. Reset: warm and cold
+
+## Loop-Back Rules
+- ip_configuration FAIL → ip_procurement (max 2×)
+- top_integration FAIL → top_integration (max 3×)
+- chip_sim FAIL (peripheral) → top_integration (max 3×)
+- chip_sim FAIL (protocol) → bus_fabric_setup (max 2×)
